@@ -140,15 +140,19 @@ class LWEParameters:
         EXAMPLE::
 
             >>> from estimator import *
+            >>> LWE.Parameters(n=128, q=7681, Xs=ND.UniformMod(3), Xe=ND.DiscreteGaussian(8.0)).switch_modulus()
+            LWEParameters(n=128, q=2561, Xs=D(σ=0.82), Xe=D(σ=3.77), m=+Infinity, tag=None)
+
+        When the rounding noise would not be smaller than the error, the parameters are returned unchanged::
+
             >>> LWE.Parameters(n=128, q=7681, Xs=ND.UniformMod(3), Xe=ND.UniformMod(11)).switch_modulus()
-            LWEParameters(n=128, q=5289, Xs=D(σ=0.82), Xe=D(σ=3.08), m=+Infinity, tag=None)
+            LWEParameters(n=128, q=7681, Xs=D(σ=0.82), Xe=D(σ=3.16), m=+Infinity, tag=None)
 
         """
-        # Note: hamming_weight rounds to an integer, which we do not want here.
-        h = len(self.Xs) * self.Xs._density
-
-        # h uniform in -(0.5,0.5) ± stddev(χ_s)
-        Xr_stddev = sqrt(h / 12) * self.Xs.stddev  # rounding noise
+        # The rounding noise is ∑ u_i⋅s_i with u_i uniform in (-0.5, 0.5), so its variance is
+        # n⋅E[s_i²]/12. ``Xs.stddev`` already accounts for the zero coefficients of sparse secrets,
+        # so we must not scale by the density (or Hamming weight) again.
+        Xr_stddev = sqrt(len(self.Xs) * (self.Xs.stddev**2 + self.Xs.mean**2) / 12)  # rounding noise
         # χ_r == p/q ⋅ χ_e # we want the rounding noise match the scaled noise
         p = ceil(Xr_stddev * self.q / self.Xe.stddev)
 
