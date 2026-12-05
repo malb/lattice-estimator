@@ -263,7 +263,7 @@ class DiscreteGaussian(NoiseDistribution):
 
             >>> from estimator import *
             >>> ND.DiscreteGaussian(1.0, n=128).support_size(0.99)
-            2.68643790357272e174
+            2.704514453606...e133
         """
         # We will treat this noise distribution as bounded with failure probability `1 - fraction`.
         n = len(self)
@@ -273,7 +273,8 @@ class DiscreteGaussian(NoiseDistribution):
         if p**n < fraction:
             raise NotImplementedError(f"TODO(DiscreteGaussian.support_size): raise t. {RR(p ** n)}, {n}, {fraction}")
 
-        b = 2 * t * sigmaf(self.stddev) + 1
+        # each coefficient lies in [-t⋅s, t⋅s] except with probability 1 - p, where s = √(2π)⋅σ
+        b = t * sigmaf(self.stddev)
         return RR(2.0 * b + 1) ** n
 
 
