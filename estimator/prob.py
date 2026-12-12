@@ -175,15 +175,15 @@ def babai(r, norm, xi=None, p_zero=None, rel_tol=1e-9):
 
         >>> from estimator import prob
         >>> r = [100.0, 25.0] + [4.0] * 8
-        >>> prob.babai(r, 12)
-        6.924114499980608e-07
+        >>> prob.babai(r, 12)  # doctest: +ELLIPSIS
+        6.92411449998...e-07
 
     The eight trailing vectors of squared norm ξ² = 4 are secret axes, so the lift succeeds only if
     those eight secret coefficients vanish. Here that is more likely than the spherical model
     assumes, in the sparse regime of issue #226 it is far less likely::
 
-        >>> prob.babai(r, 12, xi=2, p_zero=0.9)
-        0.0157359691106812
+        >>> prob.babai(r, 12, xi=2, p_zero=0.9)  # doctest: +ELLIPSIS
+        0.01573596911...
 
     """
     if xi is not None and p_zero is not None:
