@@ -116,11 +116,84 @@ def mitm_babai_probability(r, stddev, fast=False):
     return p
 
 
-def babai(r, norm):
+def unreduced_secret_axes(r, xi, rel_tol=1e-9):
+    """
+    Number of trailing Gram-Schmidt vectors of a reduced q-ary basis that are still (±) the scaled
+    secret axes ξ⋅e_i, i.e. that lattice reduction is unchanged.
+
+    In the embedding ``[q I_m | A_{n}; 0 | ξ I_{n}]`` such a vector has squared norm exactly ξ², so
+    we count the trailing entries of `r` equal to ξ² up to a relative tolerance. Simulated profiles
+    reproduce ξ² to within a relative 1e-15 there, while the first reduced vector is off by 1e-4 or
+    more, so the two are well separated.
+
+    :param r: squared Gram-Schmidt norms
+    :param xi: scaling factor ξ of the identity part
+    :param rel_tol: relative tolerance for recognising ξ²
+
+    EXAMPLE::
+
+        >>> from estimator import prob
+        >>> prob.unreduced_secret_axes([100.0, 25.0, 4.0, 4.0, 4.0], 2)
+        3
+        >>> prob.unreduced_secret_axes([100.0, 25.0, 4.0, 4.0, 3.9], 2)
+        0
+
+    """
+    squared = RR(xi) ** 2
+    count = 0
+    for r_ in reversed(r):
+        if abs(RR(r_) / squared - 1) > rel_tol:
+            break
+        count += 1
+    return count
+
+
+def babai(r, norm, xi=None, p_zero=None, rel_tol=1e-9):
     """
     Babai probability following [JMC:Wunderer19]_.
 
+    :param r: squared Gram-Schmidt norms
+    :param norm: expected norm of the target vector
+    :param xi: scaling factor ξ of the secret part of a Bai-Galbraith embedding, see below
+    :param p_zero: probability that a coefficient of the secret is zero, see below
+
+    The model of [JMC:Wunderer19]_ assumes the target is distributed uniformly on a sphere of
+    radius ``norm``, which is appropriate wherever lattice reduction has mixed the coordinates.
+
+    When ``xi`` and ``p_zero`` are both given, the trailing Gram-Schmidt vectors that reduction has
+    left as the scaled secret axes ξ⋅e_i are instead treated exactly. For such a vector the
+    coefficient of the target ``(e | -ξ⋅s)`` is ⟨t, ξ⋅e_i⟩/ξ² = -s_i, so Babai's nearest plane
+    returns the planted vector only if that secret coefficient is zero, which happens with
+    probability ``p_zero``. The spherical model cannot see this, as it spreads the norm evenly over
+    all coordinates, and so grossly overestimates the probability of a successful lift on a basis
+    whose secret block is unreduced.
+
+    .. note :: The coefficients are treated as independent, as in the spherical model. For a secret
+       of fixed Hamming weight they are negatively correlated, so this is an upper bound.
+
+    EXAMPLE::
+
+        >>> from estimator import prob
+        >>> r = [100.0, 25.0] + [4.0] * 8
+        >>> prob.babai(r, 12)
+        6.924114499980608e-07
+
+    The eight trailing vectors of squared norm ξ² = 4 are secret axes, so the lift succeeds only if
+    those eight secret coefficients vanish. Here that is more likely than the spherical model
+    assumes, in the sparse regime of issue #226 it is far less likely::
+
+        >>> prob.babai(r, 12, xi=2, p_zero=0.9)
+        0.0157359691106812
+
     """
+    if xi is not None and p_zero is not None:
+        axes = unreduced_secret_axes(r, xi, rel_tol=rel_tol)
+        if axes:
+            p_axes = RR(p_zero) ** axes
+            r = r[: len(r) - axes]
+            # with at most one coordinate left the spherical model degenerates
+            return p_axes * (babai(r, norm) if len(r) > 1 else RR(1))
+
     denom = float(2 * norm) ** 2
     T = RealDistribution("beta", ((len(r) - 1) / 2, 1.0 / 2))
     probs = [1 - T.cum_distribution_function(1 - r_ / denom) for r_ in r]

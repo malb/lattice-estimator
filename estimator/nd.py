@@ -206,6 +206,31 @@ class NoiseDistribution:
         return round(len(self) * float(self._density))
 
     @property
+    def zero_probability(self):
+        """
+        The probability that a given coefficient of a sample is zero.
+
+        All implementations of this class set the density to the proportion of non-zero
+        coefficients, so this is its complement.
+
+        EXAMPLE::
+
+            >>> from estimator import *
+            >>> ND.SparseTernary(32, n=2048).zero_probability
+            0.968750000000000
+            >>> ND.CenteredBinomial(2).zero_probability
+            0.375
+            >>> ND.TUniform(0).zero_probability
+            0.5
+
+        It is zero for a distribution that never outputs zero::
+
+            >>> ND.Uniform(1, 4).zero_probability
+            0
+        """
+        return 1 - self._density
+
+    @property
     def is_bounded(self):
         """
         Whether the value of coefficients are bounded

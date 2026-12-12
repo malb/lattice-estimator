@@ -395,6 +395,25 @@ class PrimalHybrid:
         - eta: the projection dimension.
         - babai_probability: the probability the Babai lift in the CVP subroutine succeeds.
         - mitm_probability: the probability a mitm speedup succeeds. If mitm=False, returns 1.
+
+        TESTS:
+
+        The basis below holds ``d - (n - zeta)`` q-vectors, so a dimension at or below ``n - zeta``
+        is not a basis of the lattice we attack. The dimension that is optimal under the GSA can be
+        smaller than that::
+
+            >>> from estimator import *
+            >>> from estimator.lwe_primal import PrimalHybrid
+            >>> kwds = {"params": schemes.CHHS_2048_38, "zeta": 0, "babai": True, "mitm": True, "m": 4096}
+            >>> PrimalHybrid.beta_params(beta=40, red_shape_model="CN11", **kwds)["d"]
+            2049
+
+        BKZ-40 leaves the whole secret block of this instance unreduced, so lifting cannot recover
+        a secret of Hamming weight 64. This used to cost ≈2^56.7 at a probability of ≈2^-10.6::
+
+            >>> PrimalHybrid.cost(beta=40, red_shape_model="CN11", **kwds)
+            rop: ≈2^140.1, red: ≈2^140.1, svp: ≈2^118.0, β: 40, η: 2, ζ: 0, |S|: 1, d: 2049, prob: ≈2^-93.8, ↻...
+
         """
         if m - zeta < beta:
             # cannot BKZ-β on a basis of dimension < β
@@ -407,9 +426,24 @@ class PrimalHybrid:
         simulator = simulator_normalize(red_shape_model)
         xi = PrimalUSVP._xi_factor(params.Xs, params.Xe)
 
+        # The basis below holds d - (n - zeta) q-vectors, i.e. it consumes that many LWE samples.
+        # So d has to leave room for at least one sample and may not ask for more than we have.
+        d_min = params.n - zeta + 1
+        d_max = m - zeta
+        if d_max < d_min:
+            # too few samples to embed the n - zeta secret coordinates we did not guess
+            return {"bkz_cost": Cost(rop=oo)}
+
         if d is None:
             delta = deltaf(beta)
-            d = max(beta, min(ceil(sqrt((params.n - zeta) * log(params.q / xi) / log(delta))), m - zeta))
+            d = max(beta, min(ceil(sqrt((params.n - zeta) * log(params.q / xi) / log(delta))), d_max))
+            # the dimension optimal under the GSA can be smaller than n - zeta, which is not a
+            # basis of the lattice we attack
+            d = max(d, d_min)
+            if d > d_max:
+                return {"bkz_cost": Cost(rop=oo)}
+        elif not d_min <= d <= d_max:
+            return {"bkz_cost": Cost(rop=oo)}
 
         # 1. Simulate BKZ-β
         # We simulate BKZ-β on the dxd basis B_BKZ:
@@ -439,10 +473,15 @@ class PrimalHybrid:
             # when η ≪ β, lifting may be a bigger cost
             svp_cost["rop"] += PrimalHybrid.babai_cost(d - eta)["rop"]
 
+        # Coordinates whose Gram-Schmidt vector reduction left as a secret axis ξ⋅e_i are lifted
+        # correctly only if that secret coefficient is zero, see :func:`estimator.prob.babai`.
+        p_zero = params.Xs.zero_probability
         if babai:
-            babai_probability = prob_babai(r, sqrt(d) * params.Xe.stddev)
+            babai_probability = prob_babai(r, sqrt(d) * params.Xe.stddev, xi=xi, p_zero=p_zero)
         else:
-            babai_probability = prob_babai(r[: d - eta], sqrt(d - eta) * params.Xe.stddev)
+            babai_probability = prob_babai(
+                r[: d - eta], sqrt(d - eta) * params.Xe.stddev, xi=xi, p_zero=p_zero
+            )
 
         if mitm and zeta > 0:
             if babai:
@@ -663,7 +702,8 @@ class PrimalHybrid:
 
         # step 2. optimize d
         if cost and cost.get("tag", "XXX") != "usvp" and optimize_d:
-            with local_minimum(params.n - zeta, cost["d"] + 1, log_level=log_level + 1) as it:
+            # d = n - zeta is not a basis of the lattice we attack, the search starts above it
+            with local_minimum(params.n - zeta + 1, cost["d"] + 1, log_level=log_level + 1) as it:
                 for d in it:
                     it.update(f(beta=cost["beta"], d=d))
                 cost = it.y
