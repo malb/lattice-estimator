@@ -404,12 +404,14 @@ class PrimalHybrid:
 
             >>> from estimator import *
             >>> from estimator.lwe_primal import PrimalHybrid
-            >>> kwds = {"params": schemes.CHHS_2048_38, "zeta": 0, "babai": True, "mitm": True, "m": 4096}
-            >>> PrimalHybrid.beta_params(beta=40, red_shape_model="CN11", **kwds)["d"]
-            2049
+            >>> params, zeta = schemes.CHHS_2048_38, 0
+            >>> kwds = {"params": params, "zeta": zeta, "babai": True, "mitm": True, "m": 4096}
+            >>> d = PrimalHybrid.beta_params(beta=40, red_shape_model="CN11", **kwds)["d"]
+            >>> params.n, zeta, d, d - (params.n - zeta)
+            (2048, 0, 2049, 1)
 
-        BKZ-40 leaves the whole secret block of this instance unreduced, so lifting cannot recover
-        a secret of Hamming weight 64. This used to cost ≈2^56.7 at a probability of ≈2^-10.6::
+        At β=40 reduction leaves the secret block of this instance untouched, so the lift
+        succeeds only if all 2048 secret coefficients vanish (PR #253)::
 
             >>> PrimalHybrid.cost(beta=40, red_shape_model="CN11", **kwds)
             rop: ≈2^140.1, red: ≈2^140.1, svp: ≈2^118.0, β: 40, η: 2, ζ: 0, |S|: 1, d: 2049, prob: ≈2^-93.8, ↻...
