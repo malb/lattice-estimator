@@ -148,28 +148,25 @@ def unreduced_secret_axes(r, xi, rel_tol=1e-9):
     return count
 
 
-def babai(r, norm, xi=None, p_zero=None, rel_tol=1e-9):
+def babai(r, norm, xi=None, Xs=None, rel_tol=1e-9):
     """
     Babai probability following [JMC:Wunderer19]_.
 
     :param r: squared Gram-Schmidt norms
     :param norm: expected norm of the target vector
     :param xi: scaling factor ξ of the secret part of a Bai-Galbraith embedding, see below
-    :param p_zero: probability that a coefficient of the secret is zero, see below
+    :param Xs: distribution of the secret, see below
 
     The model of [JMC:Wunderer19]_ assumes the target is distributed uniformly on a sphere of
     radius ``norm``, which is appropriate wherever lattice reduction has mixed the coordinates.
 
-    When ``xi`` and ``p_zero`` are both given, the trailing Gram-Schmidt vectors that reduction has
+    When ``xi`` and ``Xs`` are both given, the trailing Gram-Schmidt vectors that reduction has
     left as the scaled secret axes ξ⋅e_i are instead treated exactly. For such a vector the
     coefficient of the target ``(e | -ξ⋅s)`` is ⟨t, ξ⋅e_i⟩/ξ² = -s_i, so Babai's nearest plane
-    returns the planted vector only if that secret coefficient is zero, which happens with
-    probability ``p_zero``. The spherical model cannot see this, as it spreads the norm evenly over
-    all coordinates, and so grossly overestimates the probability of a successful lift on a basis
-    whose secret block is unreduced.
-
-    .. note :: The coefficients are treated as independent, as in the spherical model. For a secret
-       of fixed Hamming weight they are negatively correlated, so this is an upper bound.
+    returns the planted vector only if that secret coefficient is zero, which is what
+    :meth:`estimator.nd.NoiseDistribution.zero_probability` counts. The spherical model cannot see
+    this, as it spreads the norm evenly over all coordinates, and so grossly overestimates the
+    probability of a successful lift on a basis whose secret block is unreduced.
 
     EXAMPLE::
 
@@ -179,17 +176,22 @@ def babai(r, norm, xi=None, p_zero=None, rel_tol=1e-9):
         6.92411449998...e-07
 
     The eight trailing vectors of squared norm ξ² = 4 are secret axes, so the lift succeeds only if
-    those eight secret coefficients vanish. Here that is more likely than the spherical model
-    assumes, in the sparse regime of issue #226 it is far less likely::
+    those eight secret coefficients vanish, which for a fixed weight secret is hypergeometric::
 
-        >>> prob.babai(r, 12, xi=2, p_zero=0.9)  # doctest: +ELLIPSIS
-        0.01573596911...
+        >>> from estimator import ND
+        >>> prob.babai(r, 12, xi=2, Xs=ND.SparseTernary(1, n=20))  # doctest: +ELLIPSIS
+        0.0126982465...
+
+    A secret that cannot have eight zero coefficients cannot be lifted at all::
+
+        >>> prob.babai(r, 12, xi=2, Xs=ND.SparseTernary(7, n=20))
+        0.000000000000000
 
     """
-    if xi is not None and p_zero is not None:
+    if xi is not None and Xs is not None:
         axes = unreduced_secret_axes(r, xi, rel_tol=rel_tol)
         if axes:
-            p_axes = RR(p_zero) ** axes
+            p_axes = RR(Xs.zero_probability(axes))
             r = r[: len(r) - axes]
             # with at most one coordinate left the spherical model degenerates
             return p_axes * (babai(r, norm) if len(r) > 1 else RR(1))
