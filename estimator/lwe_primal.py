@@ -149,6 +149,12 @@ class PrimalUSVP:
             tau = False
             d -= 1  # Remove extra dimension in homogeneous instances
 
+        # the basis holds n identity vectors and a Kannan vector if tau, so a smaller d is not a
+        # basis of the lattice we attack: report an infinite cost rather than raising in simulator
+        d_min = params.n + 1 if tau else params.n
+        if d < d_min:
+            return costf(red_cost_model, beta, d, predicate=False)
+
         r = simulator(d=d, n=params.n, q=params.q, beta=beta, xi=xi, tau=tau)
 
         if not tau:
@@ -410,11 +416,14 @@ class PrimalHybrid:
             >>> params.n, zeta, d, d - (params.n - zeta)
             (2048, 0, 2049, 1)
 
-        At β=40 reduction leaves the secret block of this instance untouched, so the lift
-        succeeds only if all 2048 secret coefficients vanish (PR #253)::
+        At β=40 reduction leaves the secret block of this instance untouched, so the lift would
+        need all 2048 secret coefficients to be zero, which a weight 64 secret cannot do (PR
+        #253)::
 
+            >>> PrimalHybrid.beta_params(beta=40, red_shape_model="CN11", **kwds)["babai_probability"]
+            0.000000000000000
             >>> PrimalHybrid.cost(beta=40, red_shape_model="CN11", **kwds)
-            rop: ≈2^140.1, red: ≈2^140.1, svp: ≈2^118.0, β: 40, η: 2, ζ: 0, |S|: 1, d: 2049, prob: ≈2^-93.8, ↻...
+            rop: ≈2^inf
 
         """
         if m - zeta < beta:
@@ -477,12 +486,11 @@ class PrimalHybrid:
 
         # Coordinates whose Gram-Schmidt vector reduction left as a secret axis ξ⋅e_i are lifted
         # correctly only if that secret coefficient is zero, see :func:`estimator.prob.babai`.
-        p_zero = params.Xs.zero_probability
         if babai:
-            babai_probability = prob_babai(r, sqrt(d) * params.Xe.stddev, xi=xi, p_zero=p_zero)
+            babai_probability = prob_babai(r, sqrt(d) * params.Xe.stddev, xi=xi, Xs=params.Xs)
         else:
             babai_probability = prob_babai(
-                r[: d - eta], sqrt(d - eta) * params.Xe.stddev, xi=xi, p_zero=p_zero
+                r[: d - eta], sqrt(d - eta) * params.Xe.stddev, xi=xi, Xs=params.Xs
             )
 
         if mitm and zeta > 0:
