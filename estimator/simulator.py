@@ -21,6 +21,34 @@ from sage.all import RR, log, line, cached_function, exp
 from functools import partial
 
 
+def check_dimension(d, n, tau):
+    """
+    Check that a lattice of dimension `d` can hold `n` identity vectors, a Kannan vector if `tau`
+    is given, and a non-negative number ``d - n`` (resp. ``d - n - 1``) of `q` vectors.
+
+    Without this the number of `q` vectors is negative and the simulators return (in the background) a profile
+    of the wrong length, or of a volume that is not the volume of the input lattice.
+
+    :param d: Lattice dimension.
+    :param n: Number of identity vectors.
+    :param tau: Kannan factor τ, or `False`/`None` for a homogeneous instance.
+
+    EXAMPLE::
+
+        >>> from estimator.simulator import check_dimension
+        >>> check_dimension(10, 4, False)
+        >>> check_dimension(3, 4, False)
+        Traceback (most recent call last):
+        ...
+        ValueError: Lattice dimension d=3 is too small to hold n=4 identity vectors.
+
+    """
+    d_min = n + 1 if tau else n
+    if d < d_min:
+        kannan = " and a Kannan vector" if tau else ""
+        raise ValueError(f"Lattice dimension d={d} is too small to hold n={n} identity vectors{kannan}.")
+
+
 def qary_simulator(f, d, n, q, beta, xi=1, tau=1, dual=False, ignore_qary=False):
     """
     Reduced lattice shape calling ``f``.
@@ -37,6 +65,7 @@ def qary_simulator(f, d, n, q, beta, xi=1, tau=1, dual=False, ignore_qary=False)
     """
 
     assert 2 <= beta <= d
+    check_dimension(d, n, tau)
 
     if not tau:
         r = [q**2] * (d - n) + [xi**2] * n
@@ -106,6 +135,7 @@ def GSA(d, n, q, beta, xi=1, tau=1, dual=False):
     from .reduction import delta as deltaf
 
     assert 2 <= beta <= d
+    check_dimension(d, n, tau)
 
     if not tau:
         log_vol = RR(log(q, 2) * (d - n) + log(xi, 2) * n)
@@ -173,6 +203,7 @@ def ZGSA(d, n, q, beta, xi=1, tau=1, dual=False):
     """
     from .util import log_gh, small_slope_t8
     assert 2 <= beta <= d
+    check_dimension(d, n, tau)
 
     def delta(k):
         assert k >= 60
@@ -277,6 +308,7 @@ def LGSA(d, n, q, beta, xi=1, tau=1, dual=False):
     from .reduction import delta as deltaf
 
     assert 2 <= beta <= d
+    check_dimension(d, n, tau)
 
     if not tau:
         log_vol = RR((d - n)*log(q, 2) + n*log(xi, 2))

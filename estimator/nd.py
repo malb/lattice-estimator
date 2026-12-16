@@ -92,6 +92,8 @@ class NoiseDistribution:
     stddev: float = 0  # standard deviation (square root of variance)
     bounds: tuple = (-oo, oo)  # range in which each coefficient is sampled with high probability
     is_Gaussian_like: bool = False  # whether the distribution "decays like a gaussian"
+    # whether every sample has exactly ``hamming_weight`` nonzero coefficients
+    has_fixed_hamming_weight: bool = False
     _density: float = 1.0  # proportion of nonzero coefficients in a sample
 
     def __lt__(self, other):
@@ -205,6 +207,46 @@ class NoiseDistribution:
         """
         return round(len(self) * float(self._density))
 
+    def zero_probability(self, k=1):
+        """
+        The probability that `k` given coefficients of a sample are all zero.
+
+        :param k: Number of coefficients.
+
+        Coefficients are independent unless the distribution has a fixed Hamming weight, so this
+        is usually the `k`-th power of the complement of the density.
+
+        EXAMPLE::
+
+            >>> from estimator import *
+            >>> ND.CenteredBinomial(2).zero_probability()
+            0.375000000000000
+            >>> ND.TUniform(0).zero_probability(3)
+            0.125000000000000
+
+        It is zero for a distribution that never outputs zero::
+
+            >>> ND.Uniform(1, 4).zero_probability()
+            0.000000000000000
+
+        For a fixed Hamming weight the nonzero positions are a uniformly random subset, so the
+        coefficients are negatively correlated and the probability is hypergeometric. It drops to
+        zero once `k` exceeds the number of zero coefficients::
+
+            >>> ND.SparseTernary(32, n=2048).zero_probability()
+            0.968750000000000
+            >>> ND.SparseTernary(32, n=2048).zero_probability(1985)
+            0.000000000000000
+        """
+        if k <= 0:
+            return RR(1)
+        if self.has_fixed_hamming_weight:
+            n, hw = len(self), self.hamming_weight
+            if k > n - hw:
+                return RR(0)
+            return RR(binomial(n - k, hw)) / RR(binomial(n, hw))
+        return RR(1 - self._density) ** k
+
     @property
     def is_bounded(self):
         """
@@ -254,6 +296,25 @@ class DiscreteGaussian(NoiseDistribution):
             _density=density,
             is_Gaussian_like=True,
         )
+
+    def zero_probability(self, k=1):
+        """
+        The probability that `k` given coefficients of a sample are all zero.
+
+        The density this class stores is only accurate for a large standard deviation, see
+        :meth:`__init__`, so we sum the unnormalised weights instead.
+
+        EXAMPLE::
+
+            >>> from estimator import *
+            >>> ND.DiscreteGaussian(3.19).zero_probability()
+            0.12506027...
+            >>> ND.DiscreteGaussian(0.35).zero_probability()
+            0.96734258...
+        """
+        tail = ceil(10 * self.stddev) + 10
+        norm = sum(exp(-RR(i) ** 2 / (2 * self.stddev**2)) for i in range(-tail, tail + 1))
+        return (RR(1) / norm) ** k
 
     def support_size(self, fraction=1.0):
         """
@@ -492,6 +553,7 @@ class SparseTernary(NoiseDistribution):
             stddev=stddev,
             bounds=(0 if m == 0 else -1, 0 if p == 0 else 1),
             _density=density,
+            has_fixed_hamming_weight=True,
         )
 
     def __hash__(self):
@@ -628,6 +690,7 @@ class SparseBinomial(NoiseDistribution):
             stddev=stddev,
             bounds=(-eta, eta),
             _density=density,
+            has_fixed_hamming_weight=True,
         )
 
     def __hash__(self):
