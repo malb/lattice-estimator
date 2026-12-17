@@ -95,12 +95,12 @@ Status
 
 We cover:
 
-- ``[x]`` |lwe-primal-binder| :doc:`primal attacks on LWE <../algorithms/lwe-primal>` 
-- ``[X]`` |lwe-dual-binder| :doc:`dual attacks on LWE <../algorithms/lwe-dual>`
-- ``[x]`` |lwe-bkw-binder| :doc:`Coded-BKW attack on LWE <../algorithms/lwe-bkw>` 
-- ``[X]`` |gb-binder| :doc:`Arora-GB attack on LWE <../algorithms/gb>`
-- ``[x]`` |ntru-binder| :doc:`attacks on NTRU public keys (using overstretched parameters) <../algorithms/ntru>` 
-- ``[X]`` |sis-lattice-binder| :doc:`attacks on SIS <../algorithms/sis-lattice>` 
+- |lwe-primal-binder| `primal attacks on LWE <https://lattice-estimator.readthedocs.io/en/latest/algorithms/lwe-primal.html>`__
+- |lwe-dual-binder| `dual attacks on LWE <https://lattice-estimator.readthedocs.io/en/latest/algorithms/lwe-dual.html>`__
+- |lwe-bkw-binder| `Coded-BKW attack on LWE <https://lattice-estimator.readthedocs.io/en/latest/algorithms/lwe-bkw.html>`__
+- |gb-binder| `Arora-GB attack on LWE <https://lattice-estimator.readthedocs.io/en/latest/algorithms/gb.html>`__
+- |ntru-binder| `attacks on NTRU public keys (using overstretched parameters) <https://lattice-estimator.readthedocs.io/en/latest/algorithms/ntru.html>`__
+- |sis-lattice-binder| `attacks on SIS <https://lattice-estimator.readthedocs.io/en/latest/algorithms/sis-lattice.html>`__
 
 .. |lwe-primal-binder| image:: https://mybinder.org/badge_logo.svg
    :target: https://mybinder.org/v2/gh/malb/lattice-estimator/jupyter-notebooks?labpath=..%2F..%2Ftree%2Flwe-primal.ipynb
